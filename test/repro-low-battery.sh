@@ -24,10 +24,13 @@ export KEEP_AWAKE_STATE_DIR="$T" KEEP_AWAKE_PROC_NAME=sleep
 mkdir -p "$T/sessions"
 sleep 600 & SID=$!
 echo "$SID" > "$T/sessions/$SID"
+DID=""
+cleanup(){ kill $DID "$SID" 2>/dev/null; wait 2>/dev/null; rm -rf "$T" "$BIN"; }
+trap cleanup EXIT
+trap 'exit 130' INT TERM
 
 fail=0
 chk(){ if eval "$2"; then echo "  PASS: $1"; else echo "  FAIL: $1"; fail=1; fi; }
-DID=""
 run(){  # run <cutoff> <log>: start a daemon with that cutoff, let it tick
   [ -n "$DID" ] && { kill "$DID" 2>/dev/null; wait "$DID" 2>/dev/null; }
   KEEP_AWAKE_MIN_BATTERY="$1" "$BIN" >/dev/null 2>"$2" & DID=$!
@@ -43,7 +46,9 @@ else
   echo "on battery ($(pmset -g batt | grep -o '[0-9]*%'))"
   run 100 "$T/low.err"
   chk "on battery, cutoff 100% => daemon RELEASES" 'grep -q "battery at .*cutoff 100%.* → releasing\|Low Power Mode on battery → releasing" "$T/low.err"'
-  if pmset -g | grep -q "lowpowermode *1"; then
+  # pmset names the setting `lowpowermode` on some Macs and `powermode`
+  # (0 auto, 1 low, 2 high) on others.
+  if pmset -g | grep -Eq '(lowpower|power)mode +1'; then
     run 0 "$T/lpm.err"
     chk "Low Power Mode, cutoff off => daemon RELEASES" 'grep -q "Low Power Mode on battery → releasing" "$T/lpm.err"'
   else
@@ -52,7 +57,4 @@ else
   fi
 fi
 
-kill "$DID" "$SID" 2>/dev/null
-wait 2>/dev/null
-rm -rf "$T" "$BIN"
 [ "$fail" = 0 ] && echo "ALL PASS" || { echo "SOME FAILED"; exit 1; }

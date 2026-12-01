@@ -632,8 +632,7 @@ func updateHold() {
         reapplyPower()
     } else {
         let reason = !activeSession ? "no active session (paused/interrupted)"
-            : !netUp ? "network offline >\(Int(NETWORK_GRACE_SEC))s"
-            : batteryLow ?? "battery low"
+            : batteryLow ?? "network offline >\(Int(NETWORK_GRACE_SEC))s"
         log("\(reason) → releasing")
         releaseAssertions()
         setClamshellSleep(disable: false)
@@ -936,6 +935,7 @@ loadDisplayServices()
 findBuiltinDisplay()
 wasOnAC = isOnAC()
 log("initial AC state: \(wasOnAC)")
+log("battery cutoff: \(MIN_BATTERY_PCT)% (KEEP_AWAKE_MIN_BATTERY=\(ProcessInfo.processInfo.environment["KEEP_AWAKE_MIN_BATTERY"] ?? "unset"))")
 createAssertions()
 setClamshellSleep(disable: true)
 setupSystemPowerNotifications()
